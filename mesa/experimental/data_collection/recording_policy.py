@@ -21,7 +21,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from mesa.utils import check_time
+from mesa.utils import NUMPY_NUMBER_TYPES, check_time, convert_numpy_scalar
 
 # Tolerance for comparing times with grid times. To be replaced by the shared
 # handling of floating point time (#4145), as is the rounding of grid times.
@@ -105,6 +105,14 @@ class RecordingPolicy:
                     "start_time, end_time and repeat_unchanged can't be used"
                 )
             return
+
+        # Do grid arithmetic with Python numbers. A NumPy dtype that holds
+        # the interval may overflow or round away later recording times.
+        for name in ("interval", "start_time", "end_time"):
+            value = getattr(self, name)
+            if isinstance(value, NUMPY_NUMBER_TYPES):
+                object.__setattr__(self, name, convert_numpy_scalar(value))
+
         check_time(self.interval, "interval")
         check_time(self.start_time, "start_time")
         if self.end_time is not None:

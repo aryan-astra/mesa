@@ -3,6 +3,7 @@
 import dataclasses
 import math
 
+import numpy as np
 import pytest
 
 from mesa.experimental.data_collection import (
@@ -77,6 +78,24 @@ def test_policy_cannot_be_changed():
         # start and end of the grid
         (RecordingPolicy(start_time=4, interval=2), (None, 0, 9), [4, 6, 8]),
         (RecordingPolicy(end_time=2), (None, 0, 9), [0, 1, 2]),
+        # Weekly recording times can outgrow the dtype of the interval or start.
+        (RecordingPolicy(interval=np.uint8(7)), (None, 252, 260), [252, 259]),
+        (
+            RecordingPolicy(start_time=np.uint8(250), interval=7),
+            (None, 250, 260),
+            [250, 257],
+        ),
+        # float16 rounds adjacent quarter hours to the same time after hour 512.
+        (
+            RecordingPolicy(interval=np.float16(0.25)),
+            (None, 512, 513),
+            [512, 512.25, 512.5, 512.75],
+        ),
+        (
+            RecordingPolicy(interval=0.25, end_time=np.float16(512)),
+            (None, 512, 513),
+            [512],
+        ),
         # only the first of several grid times
         (RecordingPolicy(interval=5, repeat_unchanged=False), (None, 7, 23), [10]),
         # grid times are computed from start_time and rounded
